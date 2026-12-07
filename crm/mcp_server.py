@@ -781,8 +781,10 @@ if __name__ == "__main__":
                 "connector reads through a SELECT-only role, never the writer URL.")
         # The connector token is part of the URL path, so the web server's access
         # log would write it into every request line (and from there into alert
-        # tails). Tool calls are still logged by _log_tool, without the path.
-        logging.getLogger("uvicorn.access").disabled = True
+        # tails). A filter, not `.disabled`: uvicorn re-runs dictConfig at startup,
+        # which re-enables the logger but keeps its filters. Tool calls are still
+        # logged by _log_tool, without the path.
+        logging.getLogger("uvicorn.access").addFilter(lambda record: False)
         _log.info("pre-warming DB pool...")
         _get_pool().wait(timeout=10)
         _log.info("DB pool warm, starting HTTP server")
