@@ -1,0 +1,19 @@
+[Unit]
+Description=CRM agent on Telegram (long poll; no inbound port)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=crm
+WorkingDirectory=@ROOT@
+EnvironmentFile=@ROOT@/.env
+Environment=PYTHONPATH=@ROOT@:@ROOT@/scripts
+StateDirectory=crm
+StateDirectoryMode=0750
+ExecStart=@ROOT@/venv/bin/python -u @ROOT@/bot/telegram_bot.py
+Restart=always
+RestartSec=5
+ExecStopPost=@ROOT@/deploy/crm-post --fail-only %n telegram-bot
+
+[Install]
+WantedBy=multi-user.target

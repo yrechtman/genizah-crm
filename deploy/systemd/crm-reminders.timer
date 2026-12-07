@@ -1,0 +1,9 @@
+[Unit]
+Description=Check CRM reminders every 5 minutes
+
+[Timer]
+OnCalendar=*:00/5
+Persistent=true
+
+[Install]
+WantedBy=timers.target

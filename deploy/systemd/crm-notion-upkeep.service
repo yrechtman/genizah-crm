@@ -1,0 +1,20 @@
+[Unit]
+Description=Notion upkeep: heal list entries, then refresh each page's relationship history
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=crm
+WorkingDirectory=@ROOT@
+EnvironmentFile=@ROOT@/.env
+Environment=PYTHONPATH=@ROOT@:@ROOT@/scripts
+StateDirectory=crm
+StateDirectoryMode=0750
+# Notion writers share the bridge's lock, so a hand-added list row and the hourly
+# bridge converge on one master record instead of racing to create two.
+SuccessExitStatus=75
+ExecStart=/usr/bin/flock -w 900 -E 75 /var/lock/crm-sync.lock @ROOT@/venv/bin/python -u @ROOT@/scripts/heal_lists.py
+ExecStart=/usr/bin/flock -w 900 -E 75 /var/lock/crm-sync.lock @ROOT@/venv/bin/python -u @ROOT@/scripts/sync_page_history.py
+TimeoutStartSec=2h
+ExecStopPost=@ROOT@/deploy/crm-post %n notion-upkeep

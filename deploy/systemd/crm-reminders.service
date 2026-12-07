@@ -1,0 +1,16 @@
+[Unit]
+Description=Deliver due CRM reminders back into the conversation that set them
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=crm
+WorkingDirectory=@ROOT@
+EnvironmentFile=@ROOT@/.env
+Environment=PYTHONPATH=@ROOT@:@ROOT@/scripts
+StateDirectory=crm
+StateDirectoryMode=0750
+ExecStart=@ROOT@/venv/bin/python -u @ROOT@/bot/reminders.py
+TimeoutStartSec=900
+ExecStopPost=@ROOT@/deploy/crm-post %n reminders

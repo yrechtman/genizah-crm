@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 640" width="1600" height="640" font-family="'JetBrains Mono','SF Mono',Menlo,'DejaVu Sans Mono','Liberation Mono',monospace" role="img" aria-label="The Postgres to Notion sync contract">
+<title>The Postgres to Notion sync contract</title>
+<desc>Each field has one writer. Postgres pushes machine facts, polls Notion for human edits, and heals identity drift itself.</desc>
+<defs><marker id="s-a-human" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#f0b95a"/></marker><marker id="s-a-machine" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#6eb3ff"/></marker><marker id="s-a-wire" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#7f8a96"/></marker><pattern id="s-dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="#1a2029"/></pattern></defs>
+<rect width="1600" height="640" fill="#0d1014"/>
+<rect width="1600" height="640" fill="url(#s-dots)"/>
+<text x="40" y="48" font-size="22" font-weight="700" text-anchor="start" fill="#e9e7e2">the bridge: one writer per field</text>
+<text x="40" y="72" font-size="12.5" font-weight="400" text-anchor="start" fill="#98a2ad">crm/notion_sync.py · hourly · push runs before poll, under the same lock as ingest</text>
+<rect x="40" y="100" width="330" height="500" rx="10" fill="#0f1f33" stroke="#6eb3ff" stroke-width="1.5"/>
+<text x="205" y="132" font-size="16" font-weight="700" text-anchor="middle" fill="#e9e7e2">postgres</text>
+<text x="205" y="150" font-size="11" font-weight="400" text-anchor="middle" fill="#98a2ad">machine system of record</text>
+<text x="64" y="196" font-size="10.5" font-weight="600" text-anchor="start" letter-spacing="1.6" fill="#98a2ad">OWNS</text>
+<text x="64" y="220" font-size="12" font-weight="400" text-anchor="start" fill="#e9e7e2">Last Meeting / Email / Contact</text>
+<text x="64" y="244" font-size="12" font-weight="400" text-anchor="start" fill="#e9e7e2">Next Meeting</text>
+<text x="64" y="268" font-size="12" font-weight="400" text-anchor="start" fill="#e9e7e2">enrichment fields</text>
+<text x="64" y="292" font-size="12" font-weight="400" text-anchor="start" fill="#e9e7e2">canonical email sets</text>
+<text x="64" y="316" font-size="12" font-weight="400" text-anchor="start" fill="#e9e7e2">merge state</text>
+<text x="64" y="340" font-size="12" font-weight="400" text-anchor="start" fill="#e9e7e2">CRM ID = crm.persons.id</text>
+<text x="64" y="364" font-size="12" font-weight="400" text-anchor="start" fill="#e9e7e2">Status Changed (stamped)</text>
+<rect x="1230" y="100" width="330" height="500" rx="10" fill="#261d0c" stroke="#f0b95a" stroke-width="1.5"/>
+<text x="1395" y="132" font-size="16" font-weight="700" text-anchor="middle" fill="#e9e7e2">notion</text>
+<text x="1395" y="150" font-size="11" font-weight="400" text-anchor="middle" fill="#98a2ad">human system of record</text>
+<text x="1254" y="196" font-size="10.5" font-weight="600" text-anchor="start" letter-spacing="1.6" fill="#98a2ad">OWNS</text>
+<text x="1254" y="220" font-size="12" font-weight="400" text-anchor="start" fill="#e9e7e2">Status · Priority · Owner</text>
+<text x="1254" y="244" font-size="12" font-weight="400" text-anchor="start" fill="#e9e7e2">list membership</text>
+<text x="1254" y="268" font-size="12" font-weight="400" text-anchor="start" fill="#e9e7e2">manual rows</text>
+<text x="1254" y="292" font-size="12" font-weight="400" text-anchor="start" fill="#e9e7e2">notes</text>
+<text x="1254" y="316" font-size="12" font-weight="400" text-anchor="start" fill="#e9e7e2">page bodies, permanently</text>
+<text x="1254" y="340" font-size="12" font-weight="400" text-anchor="start" fill="#e9e7e2">Name / Email / LinkedIn fixes</text>
+<text x="392" y="136" font-size="10.5" font-weight="600" text-anchor="start" letter-spacing="1.6" fill="#98a2ad">PUSH</text>
+<path d="M452,132 L1218,132" fill="none" stroke="#6eb3ff" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#s-a-machine)"/>
+<rect x="723" y="125.4" width="224" height="14.48" fill="#0d1014"/>
+<text x="835" y="136" font-size="12" font-weight="400" text-anchor="middle" fill="#e9e7e2">freshness dates · forward-only</text>
+<path d="M452,176 L1218,176" fill="none" stroke="#6eb3ff" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#s-a-machine)"/>
+<rect x="604.2" y="169.4" width="461.6" height="14.48" fill="#0d1014"/>
+<text x="835" y="180" font-size="12" font-weight="400" text-anchor="middle" fill="#e9e7e2">identity fields · fill-if-empty · primary Email never displaced</text>
+<path d="M452,220 L1218,220" fill="none" stroke="#6eb3ff" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#s-a-machine)"/>
+<rect x="607.8" y="213.4" width="454.4" height="14.48" fill="#0d1014"/>
+<text x="835" y="224" font-size="12" font-weight="400" text-anchor="middle" fill="#e9e7e2">meetings → Interactions · adopts existing rows, never duplicates</text>
+<path d="M452,264 L1218,264" fill="none" stroke="#6eb3ff" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#s-a-machine)"/>
+<rect x="672.6" y="257.4" width="324.8" height="14.48" fill="#0d1014"/>
+<text x="835" y="268" font-size="12" font-weight="400" text-anchor="middle" fill="#e9e7e2">new row only if we met them or wrote to them</text>
+<text x="392" y="326" font-size="10.5" font-weight="600" text-anchor="start" letter-spacing="1.6" fill="#98a2ad">POLL</text>
+<path d="M1218,322 L452,322" fill="none" stroke="#f0b95a" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#s-a-human)"/>
+<rect x="672.6" y="315.4" width="324.8" height="14.48" fill="#0d1014"/>
+<text x="835" y="326" font-size="12" font-weight="400" text-anchor="middle" fill="#e9e7e2">row with no CRM ID → mint one, write it back</text>
+<path d="M1218,366 L452,366" fill="none" stroke="#f0b95a" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#s-a-human)"/>
+<rect x="600.6" y="359.4" width="468.8" height="14.48" fill="#0d1014"/>
+<text x="835" y="370" font-size="12" font-weight="400" text-anchor="middle" fill="#e9e7e2">Name / Email / LinkedIn edit wins, if last_edited_by is a person</text>
+<path d="M1218,410 L452,410" fill="none" stroke="#f0b95a" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#s-a-human)"/>
+<rect x="622.2" y="403.4" width="425.6" height="14.48" fill="#0d1014"/>
+<text x="835" y="414" font-size="12" font-weight="400" text-anchor="middle" fill="#e9e7e2">Status moved since last poll → stamp Status Changed</text>
+<path d="M1218,454 L452,454" fill="none" stroke="#f0b95a" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#s-a-human)"/>
+<rect x="661.8" y="447.4" width="346.4" height="14.48" fill="#0d1014"/>
+<text x="835" y="458" font-size="12" font-weight="400" text-anchor="middle" fill="#e9e7e2">Type=Note rows → crm.meeting_notes → embeddings</text>
+<text x="392" y="516" font-size="10.5" font-weight="600" text-anchor="start" letter-spacing="1.6" fill="#98a2ad">HEAL</text>
+<path d="M452,512 L1218,512" fill="none" stroke="#7f8a96" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4" marker-end="url(#s-a-wire)" marker-start="url(#s-a-wire)"/>
+<rect x="658.2" y="505.4" width="353.6" height="14.48" fill="#0d1014"/>
+<text x="835" y="516" font-size="12" font-weight="400" text-anchor="middle" fill="#e9e7e2">stale id → re-resolve by email, restamp in place</text>
+<path d="M452,556 L1218,556" fill="none" stroke="#7f8a96" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4" marker-end="url(#s-a-wire)" marker-start="url(#s-a-wire)"/>
+<rect x="593.4" y="549.4" width="483.2" height="14.48" fill="#0d1014"/>
+<text x="835" y="560" font-size="12" font-weight="400" text-anchor="middle" fill="#e9e7e2">one person on two pages → page-merge (reversible) or Error Reports</text>
+<text x="40" y="624" font-size="11.5" font-weight="400" text-anchor="start" fill="#98a2ad">why “a person”: push runs first, so without this check the bridge’s own writes would come back as human corrections and overwrite enriched data.</text>
+</svg>

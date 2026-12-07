@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the CRM pipeline six times a day
+
+[Timer]
+OnCalendar=*-*-* 07,10,13,16,19,22:30:00
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

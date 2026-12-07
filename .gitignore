@@ -1,0 +1,19 @@
+# Secrets and instance identity: never commit these.
+.env
+.env.*
+!.env.example
+crm.config.json
+secrets/
+
+# Data: exports, artifacts, logs. CRM data never belongs in git.
+data/
+logs/
+*.log
+
+# Local tooling
+venv/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/

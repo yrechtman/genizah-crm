@@ -1,0 +1,19 @@
+#!/bin/bash
+# systemd hook: ExecStopPost=<root>/deploy/crm-post [--fail-only] %n <job>
+# On failure: alert (crm-alert) with the unit's last journal lines, and file the
+# failure into the Notion Error Reports queue (deduped by signature there, so a
+# recurring failure bumps a count instead of piling up rows).
+# --fail-only marks long-running services, where a clean stop isn't a "run".
+set -u
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [ "${1:-}" = "--fail-only" ]; then shift; fi
+UNIT="${1:?usage: crm-post [--fail-only] <unit> <job>}"
+JOB="${2:?usage: crm-post [--fail-only] <unit> <job>}"
+RESULT="${SERVICE_RESULT:-unknown}"
+if [ "$RESULT" = "success" ]; then exit 0; fi
+
+LINES="$(journalctl -u "$UNIT" -n 3 -o cat --no-pager 2>/dev/null | tr '\n' ' ')"
+"$ROOT/deploy/crm-alert" "$JOB" "FAILED ($RESULT${EXIT_STATUS:+, exit $EXIT_STATUS}): ${LINES:-no log lines}"
+PYTHONPATH="$ROOT:$ROOT/scripts" "$ROOT/venv/bin/python" "$ROOT/scripts/error_queue.py" \
+    file --from-systemd "$UNIT" --job "$JOB" >/dev/null 2>&1 || true
+exit 0

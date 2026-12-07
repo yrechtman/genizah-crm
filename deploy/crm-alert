@@ -1,0 +1,33 @@
+#!/bin/bash
+# crm-alert <job> <message>: tell a human something broke.
+# Telegram (TELEGRAM_BOT_TOKEN + CRM_OPS_CHAT_ID) and, when the bot mailbox is
+# configured, an email to crm.config's alert_email. Rate-limited per job so a
+# crash loop can't flood you. Never fails the caller.
+set -u
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+JOB="${1:?usage: crm-alert <job> <message>}"
+MSG="${2:-}"
+. "$ROOT/deploy/env.sh"; load_dotenv "$ROOT/.env"
+
+RL_DIR="${CRM_STATE_DIR:-/var/lib/crm}/alerts"
+mkdir -p "$RL_DIR" 2>/dev/null || true
+RL="${CRM_ALERT_RATELIMIT_SEC:-1800}"
+STAMP="$RL_DIR/$(printf '%s' "$JOB" | tr -c 'A-Za-z0-9_-' '_')"
+NOW=$(date +%s)
+LAST=$(cat "$STAMP" 2>/dev/null || echo 0)
+if [ "$RL" -gt 0 ] && [ $((NOW - LAST)) -lt "$RL" ]; then
+    exit 0
+fi
+echo "$NOW" > "$STAMP" 2>/dev/null || true
+
+TEXT="[$(hostname)] $JOB: $MSG"
+if [ -n "${TELEGRAM_BOT_TOKEN:-}" ] && [ -n "${CRM_OPS_CHAT_ID:-}" ]; then
+    curl -fsS -m 20 "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+        --data-urlencode "chat_id=${CRM_OPS_CHAT_ID}" \
+        --data-urlencode "text=${TEXT:0:3900}" >/dev/null || true
+fi
+if [ -n "${GMAIL_REFRESH_TOKEN:-}" ] && [ -x "$ROOT/venv/bin/python" ]; then
+    PYTHONPATH="$ROOT:$ROOT/scripts" "$ROOT/venv/bin/python" "$ROOT/bot/alert_email.py" \
+        "CRM alert: $JOB" "$TEXT" >/dev/null 2>&1 || true
+fi
+exit 0

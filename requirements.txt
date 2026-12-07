@@ -1,0 +1,11 @@
+# Python 3.10+ (Ubuntu 24.04 ships 3.12). One venv for the whole repo.
+anthropic>=0.40              # the agent, the judges, relationship context
+openai>=1.30                 # embeddings (text-embedding-3-small, 1536-d)
+psycopg[binary]>=3.2
+psycopg_pool>=3.2            # MCP server connection pool
+python-dotenv>=1.0
+requests>=2.31
+google-api-python-client>=2.0
+google-auth-httplib2>=0.2
+google-auth-oauthlib>=1.2
+mcp>=1.27,<2                 # optional read-only MCP server (FastMCP API)

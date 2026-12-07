@@ -1,0 +1,18 @@
+[Unit]
+Description=CRM read-only MCP server (optional; put TLS + auth in front of it)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=crm
+WorkingDirectory=@ROOT@
+EnvironmentFile=@ROOT@/.env
+StateDirectory=crm
+StateDirectoryMode=0750
+ExecStart=@ROOT@/venv/bin/python -m crm.mcp_server --http
+Restart=on-failure
+RestartSec=5
+ExecStopPost=@ROOT@/deploy/crm-post --fail-only %n mcp
+
+[Install]
+WantedBy=multi-user.target

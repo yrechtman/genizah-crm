@@ -1,0 +1,17 @@
+[Unit]
+Description=Attach Granola meeting notes to Notion Interactions
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=crm
+WorkingDirectory=@ROOT@
+EnvironmentFile=@ROOT@/.env
+Environment=PYTHONPATH=@ROOT@:@ROOT@/scripts
+StateDirectory=crm
+StateDirectoryMode=0750
+# A Notion writer, so it takes the shared lock like the bridge and the upkeep job.
+SuccessExitStatus=75
+ExecStart=/usr/bin/flock -w 900 -E 75 /var/lock/crm-sync.lock @ROOT@/venv/bin/python -u @ROOT@/scripts/sync_granola.py --days 14
+ExecStopPost=@ROOT@/deploy/crm-post %n granola-notion

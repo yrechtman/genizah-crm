@@ -1,0 +1,16 @@
+[Unit]
+Description=CRM Postgres <-> Notion bridge (one writer per field)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=crm
+WorkingDirectory=@ROOT@
+EnvironmentFile=@ROOT@/.env
+StateDirectory=crm
+StateDirectoryMode=0750
+# Shares the pipeline's lock; exit 75 = lock busy, a skip rather than a failure.
+SuccessExitStatus=75
+ExecStart=/usr/bin/flock -w 900 -E 75 /var/lock/crm-sync.lock @ROOT@/venv/bin/python -u -m crm.notion_sync sync
+ExecStopPost=@ROOT@/deploy/crm-post %n notion-sync

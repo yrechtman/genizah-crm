@@ -1,0 +1,15 @@
+[Unit]
+Description=CRM pipeline: ingest -> enrich -> context -> embed -> matviews
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=crm
+WorkingDirectory=@ROOT@
+EnvironmentFile=@ROOT@/.env
+StateDirectory=crm
+StateDirectoryMode=0750
+ExecStart=@ROOT@/deploy/pipeline.sh
+TimeoutStartSec=4h
+ExecStopPost=@ROOT@/deploy/crm-post %n pipeline

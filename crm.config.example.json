@@ -1,0 +1,26 @@
+{
+  "timezone": "America/New_York",
+  "users": [
+    {
+      "email": "alex@example.com",
+      "name": "Alex Example",
+      "aliases": ["alex.example@example.org"],
+      "notion_user_id": "",
+      "telegram_id": null,
+      "google": true,
+      "calendar_colors": true,
+      "guides": "example"
+    }
+  ],
+  "team_domains": ["example.com"],
+  "bot_email": "crm-bot@example.com",
+  "alert_email": "alex@example.com",
+  "notion": {
+    "home_page_id": "",
+    "orgs_db": "",
+    "people_db": "",
+    "interactions_db": "",
+    "dealflow_db": "",
+    "errors_db": ""
+  }
+}

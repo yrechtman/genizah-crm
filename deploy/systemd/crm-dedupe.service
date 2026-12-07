@@ -1,0 +1,14 @@
+[Unit]
+Description=CRM dedupe: detect -> judge -> route -> merge (reversible)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=crm
+WorkingDirectory=@ROOT@
+EnvironmentFile=@ROOT@/.env
+StateDirectory=crm
+StateDirectoryMode=0750
+ExecStart=/usr/bin/flock -w 600 /var/lock/crm-sync.lock @ROOT@/deploy/dedupe.sh
+ExecStopPost=@ROOT@/deploy/crm-post %n dedupe
