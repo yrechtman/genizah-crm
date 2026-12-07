@@ -22,6 +22,7 @@ export PATH="$PATH:/snap/bin"   # node/npx from the snap (deploy/install.sh)
 # shellcheck disable=SC1091
 source venv/bin/activate
 
+RUN_START=$(($(wc -l < "$LOG") + 1))   # this run's first log line, for the failure report
 echo; echo "=== $(date -u +%FT%TZ) pipeline starting ==="
 FAILED=()
 STEP_TIMEOUT="${CRM_STEP_TIMEOUT:-3600}"   # only catches a hang; a normal step takes seconds
@@ -86,8 +87,12 @@ run "stats" crm.refresh_stats
 
 echo; echo "=== $(date -u +%FT%TZ) pipeline done ==="
 if [ ${#FAILED[@]} -gt 0 ]; then
-    "$ROOT/deploy/crm-alert" pipeline "failed steps: ${FAILED[*]}; $(tail -n 3 "$LOG" | tr '\n' ' ')" || true
-    tail -n 80 "$LOG" | PYTHONPATH="$ROOT:$ROOT/scripts" python3 scripts/error_queue.py file \
-        --job pipeline --source cron --error - --context "failed steps: ${FAILED[*]}" || true
+    SUMMARY="pipeline failed steps: ${FAILED[*]}"
+    "$ROOT/deploy/crm-alert" pipeline "$SUMMARY" || true
+    # This run's log, with the summary as the last line: the queue titles and
+    # dedupes a report by its last error-looking line.
+    { tail -n "+$RUN_START" "$LOG" | tail -n 80; echo "$SUMMARY"; } | \
+        PYTHONPATH="$ROOT:$ROOT/scripts" python3 scripts/error_queue.py file \
+        --job pipeline --source cron --error - --context "$SUMMARY" || true
 fi
 exit 0

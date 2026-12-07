@@ -104,13 +104,16 @@ sudo -u crm bash -c '. deploy/env.sh; load_dotenv .env; psql "$DATABASE_URL" -v 
 sudo -u crm bash -c '. deploy/env.sh; load_dotenv .env; psql "$DATABASE_URL"'
 ```
 
-In that `psql` session, create the role the agent and MCP server read with:
+In that `psql` session, create the role the agent and MCP server read with. This
+needs a user allowed to create roles: on managed Postgres the admin user that
+`DATABASE_URL` usually is (otherwise connect as the admin). `<writer>` is the user
+in `DATABASE_URL`, so tables it creates later are readable too:
 
 ```sql
 CREATE ROLE crm_reader LOGIN PASSWORD '<generate one>';
 GRANT USAGE ON SCHEMA crm TO crm_reader;
 GRANT SELECT ON ALL TABLES IN SCHEMA crm TO crm_reader;
-ALTER DEFAULT PRIVILEGES IN SCHEMA crm GRANT SELECT ON TABLES TO crm_reader;
+ALTER DEFAULT PRIVILEGES FOR ROLE <writer> IN SCHEMA crm GRANT SELECT ON TABLES TO crm_reader;
 ```
 
 Add `CRM_READ_ONLY_URL` (same host, `crm_reader`) to `/opt/crm/.env`

@@ -239,7 +239,7 @@ def main() -> None:
     print("users:")
     fill_user_ids(conf)
     path.write_text(json.dumps(conf, indent=2) + "\n")
-    print(f"saved ids to {path}. Check: python3 scripts/check_schema.py")
+    print(f"saved ids to {path}. Check: scripts/check_schema.py (on the VM: crm-run scripts/check_schema.py)")
 
 
 if __name__ == "__main__":

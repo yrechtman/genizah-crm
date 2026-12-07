@@ -2196,27 +2196,45 @@ def undo_merge(reference_id: str, apply: bool = False) -> str:
 @beta_tool
 @_safe
 def upcoming_meetings(days: int = 7) -> str:
-    """List upcoming meetings from the CRM's interaction log, soonest first.
+    """List upcoming meetings with people outside the team, soonest first.
     Use for "who am I meeting this week?" / "what's on the calendar with founders?".
 
-    The log holds every ingested calendar, so call these what's on the CRM calendar
-    rather than the asker's own meetings — unless the row's owner or the attendees
-    make it obvious whose they are.
+    Reads the synced calendars in Postgres (every user's), so the result names each
+    meeting's owner; call these what's on the CRM calendar rather than the asker's
+    own meetings unless the owner makes it obvious. Cancelled, private and
+    team-only events are left out.
 
     Args:
         days: How many days ahead to look (default 7, max 90).
     """
+    from crm import readonly
     days = max(1, min(int(days or 7), 90))
-    today = _today()
-    pages, truncated = _query(
-        n.INTERACTIONS_DB,
-        {"and": [{"property": "Date", "date": {"on_or_after": today.isoformat()}},
-                 {"property": "Date",
-                  "date": {"on_or_before": (today + timedelta(days=days)).isoformat()}}]},
-        [{"property": "Date", "direction": "ascending"}], 50)
-    rows = [{"date": p(pg, "Date"), "title": p(pg, "Title"), "owner": _owner_names(pg),
-             "attendees": (p(pg, "Summary") or "")[:200] or None} for pg in pages]
-    return json.dumps({"meetings": rows, "truncated": truncated}, ensure_ascii=False)
+    tz = ZoneInfo(cfg().timezone)
+    rows = readonly.rows("""
+        SELECT m.start_ts, m.title, m.owner_email,
+               array_remove(array_agg(DISTINCT COALESCE(p.name, a.contact_email))
+                            FILTER (WHERE NOT a.is_self), NULL) AS attendees
+          FROM crm.meetings m
+          JOIN crm.attendees a ON a.meeting_id = m.id
+          LEFT JOIN crm.persons p ON p.id = a.person_id
+         WHERE m.start_ts >= now()
+           AND m.start_ts < now() + make_interval(days => %(days)s)
+           AND m.status IS DISTINCT FROM 'cancelled'
+           AND m.visibility IS DISTINCT FROM 'private'
+           AND m.has_external_attendee
+         GROUP BY m.id
+         ORDER BY m.start_ts
+         LIMIT 51""", {"days": days})
+    truncated = len(rows) > 50
+    out = []
+    for r in rows[:50]:
+        owner = cfg().user(r["owner_email"])
+        out.append({"start": r["start_ts"].astimezone(tz).isoformat(timespec="minutes"),
+                    "title": r["title"],
+                    "owner": owner.first if owner else r["owner_email"],
+                    "attendees": (r["attendees"] or [])[:12]})
+    return json.dumps({"meetings": out, "days": days, "truncated": truncated},
+                      ensure_ascii=False)
 
 
 # ---------- meeting transcripts (Granola) ----------
