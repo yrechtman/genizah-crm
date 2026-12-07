@@ -1,8 +1,14 @@
-# notion-crm-template
+# genizah
 
-A personal relationship CRM where **Notion is the interface for humans** and
-**Postgres is the system of record for machines**, with one Claude agent you can
-talk to on Telegram and email.
+**A personal relationship CRM that never forgets.** Notion is the interface for
+humans, Postgres is the system of record for machines, and one Claude agent
+answers you on Telegram and email.
+
+*By Yoni Rechtman ([99% Derisible](https://99d.substack.com))*
+
+> A *genizah* is the storeroom where a synagogue keeps worn-out texts that may
+> never be thrown away. This one keeps everyone you've met, everything you said,
+> and who knows whom.
 
 It ingests your calendar, Gmail metadata and Granola notes; enriches the people
 you actually meet through a pay-per-call waterfall; dedupes them weekly with an
@@ -87,7 +93,8 @@ never bodies, and excluded addresses are dropped at ingestion.
 
 ## Author
 
-Yoni Rechtman.
+Built by Yoni Rechtman ([99% Derisible](https://99d.substack.com)). It started
+as his own CRM; this is the version you can make yours.
 
 ## License
 
