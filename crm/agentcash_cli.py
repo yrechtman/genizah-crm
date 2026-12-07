@@ -15,4 +15,7 @@ import shutil
 
 _CLI = shutil.which("agentcash", path=os.pathsep.join(
     [os.environ.get("PATH", ""), "/usr/local/bin"]))
-AGENTCASH = [_CLI] if _CLI else ["npx", "--yes", "agentcash@latest"]
+# Pinned: this CLI holds the wallet's key, so it should never change underneath you
+# on a cron run. Bump deliberately (AGENTCASH_VERSION in .env) after reading the changelog.
+VERSION = os.environ.get("AGENTCASH_VERSION", "0.17.1")
+AGENTCASH = [_CLI] if _CLI else ["npx", "--yes", f"agentcash@{VERSION}"]

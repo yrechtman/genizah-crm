@@ -1083,19 +1083,85 @@ def _intake(msg, received=None, gm_thread=""):
         raise
 
 
-_AUTH_RESULTS = re.compile(r"^\s*mx\.google\.com\s*;", re.I)
+def _strip_comments_and_quotes(s):
+    """An RFC 8601 header with every (comment) and "quoted string" blanked out. Those are
+    exactly where a sender's own text lands in Gmail's verdict (the SPF comment quotes the
+    envelope sender), so nothing inside them may ever be read as a clause."""
+    out, depth, quoted, i = [], 0, False, 0
+    while i < len(s):
+        c = s[i]
+        if c == "\\" and i + 1 < len(s):        # quoted-pair: drop both characters
+            i += 2
+            continue
+        if quoted:
+            quoted = c != '"'
+        elif c == "(":
+            depth += 1
+        elif c == ")" and depth:
+            depth -= 1
+        elif c == '"' and not depth:
+            quoted = True
+            out.append(" ")
+        elif not depth:
+            out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def _dmarc_pass_domain(header):
+    """The header.from domain of mx.google.com's single `dmarc=pass` clause, or None.
+    Parsed as clauses, never searched as text: the header is split on `;` after comments
+    and quoted strings are removed, the first element must be Gmail's authserv-id, and
+    there must be exactly one dmarc clause, whose result is pass. (Searching the raw text
+    for "dmarc=pass ... header.from=<domain>" is forgeable: Gmail copies the envelope
+    sender, which the sender chooses, into the same header.)"""
+    text = " ".join(_strip_comments_and_quotes(str(header)).split()).lower()
+    parts = [p.strip() for p in text.split(";")]
+    if not parts or parts[0].split(" ")[0] != "mx.google.com":
+        return None
+    dmarc = [p for p in parts[1:] if p.split(" ", 1)[0].partition("=")[0] == "dmarc"]
+    if len(dmarc) != 1:
+        return None
+    tokens = dmarc[0].split()
+    if tokens[0] != "dmarc=pass":
+        return None
+    props = dict(t.split("=", 1) for t in tokens[1:] if "=" in t)
+    return props.get("header.from") or None
+
+
+_ADDR_IN_HEADER = re.compile(r"[a-z0-9._%+\-]+@[a-z0-9.\-]+", re.I)
+
+
+def _sole_from(msg):
+    """The one address in the one From header, or None: a missing or repeated From, more
+    than one address, or a display name naming a different address than the real one
+    (`"you@yours" <x@lookalike>`) all fail closed."""
+    froms = msg.get_all("From") or []
+    if len(froms) != 1:
+        return None
+    raw = str(froms[0])
+    addrs = [a for _, a in email.utils.getaddresses([raw]) if a]
+    if len(addrs) != 1:
+        return None
+    addr = addrs[0].strip().lower()
+    if {m.lower().rstrip(".") for m in _ADDR_IN_HEADER.findall(raw)} != {addr}:
+        return None
+    return addr
 
 
 def _authenticated(msg, sender):
-    """Gmail's verdict that `sender` really sent this: the TOPMOST Authentication-Results
-    (Gmail prepends its own above anything the sender wrote) must be mx.google.com's and
-    say dmarc=pass for the sender's own domain. A forged From fails DMARC alignment even
-    when the forger's server passes SPF/DKIM for its own domain."""
+    """Gmail's verdict that `sender` really sent this. The TOPMOST Authentication-Results
+    (Gmail prepends its own above anything the sender wrote) must be mx.google.com's, with
+    one dmarc clause that passed for exactly the sender's domain, and the message must have
+    one From naming one address, the same one. Your users' domains should publish DMARC
+    with p=quarantine or p=reject: with p=none, Gmail still delivers forged mail (marked
+    dmarc=fail), and this check is then the only thing standing between a forger and the
+    agent."""
     results = msg.get_all("Authentication-Results") or []
-    top = " ".join(str(results[0]).split()).lower() if results else ""
+    if not results or _sole_from(msg) != sender:
+        return False
     domain = sender.rpartition("@")[2]
-    return bool(_AUTH_RESULTS.match(top)) and bool(
-        re.search(rf"\bdmarc=pass\b[^;]*\bheader\.from={re.escape(domain)}\b", top))
+    return bool(domain) and _dmarc_pass_domain(results[0]) == domain
 
 
 def _on_sigterm(signum, frame):

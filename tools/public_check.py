@@ -8,7 +8,8 @@ last line between a careless commit and the public internet. It fails (exit 1) o
                Google, DigitalOcean, Slack, Stripe, Telegram bot), PEM private
                keys, Postgres URLs with a password, JWTs
   email        any address not on example.com / example.org / example.net
-  ip           any IPv4 address other than loopback / 0.0.0.0
+  ip           any IPv4 address other than loopback, 0.0.0.0 and the RFC 5737
+               documentation ranges
   uuid         UUID-shaped or 32-hex ids (Notion page/database/user ids)
   wallet       0x-prefixed 40/64-hex strings (wallet addresses, private keys)
   longnum      9+ digit numbers (Telegram user/chat ids, account ids)
@@ -62,6 +63,7 @@ PATTERNS = {
 OK_EMAIL = re.compile(r"@(?:[a-z0-9\-]+\.)*example\.(?:com|org|net)$", re.I)
 OK_EMAIL_LITERALS = {"noreply@anthropic.com"}       # commit trailers, if ever quoted
 OK_IPS = {"127.0.0.1", "0.0.0.0"}
+DOC_NETS = ("192.0.2.", "198.51.100.", "203.0.113.")   # RFC 5737: for examples and tests
 OK_UUIDS = {"00000000-0000-0000-0000-000000000000"}
 
 
@@ -113,7 +115,8 @@ def scan(path: Path, deny: list[re.Pattern], allowed: list[str]) -> list[tuple[i
                 v = m.group(0)
                 if kind == "email" and (OK_EMAIL.search(v) or v.lower() in OK_EMAIL_LITERALS):
                     continue
-                if kind == "ip" and (v in OK_IPS or any(int(o) > 255 for o in v.split("."))):
+                if kind == "ip" and (v in OK_IPS or v.startswith(DOC_NETS)
+                                     or any(int(o) > 255 for o in v.split("."))):
                     continue
                 if kind == "uuid" and v.lower() in OK_UUIDS:
                     continue

@@ -136,8 +136,18 @@ def _chunks(s, size=1990):
 
 # ---- core ----
 
+_SECRETISH = re.compile(r"[0-9A-Fa-f]{32,}")
+
+
+def _redact(text):
+    """Long hex runs (a connector token in a logged URL, an API key, a hash) never
+    reach the queue: it's a Notion database, outside the box."""
+    return _SECRETISH.sub("[redacted]", text) if text else text
+
+
 def file_report(job, error_text, context=None, source="manual", unit=None, host=None):
     """Upsert one report; returns the page URL, or None when rate-limited."""
+    error_text, context = _redact(error_text), _redact(context)
     sig = _signature(job, error_text)
     if _recently_filed(sig):
         return None

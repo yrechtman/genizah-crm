@@ -79,6 +79,7 @@ scripts/        bootstrap_notion.py (creates the Notion side), doctor.py (setup 
 schema/         Postgres schema (apply once; later changes as numbered files)
 deploy/         install.sh, pipeline + dedupe runners, systemd units, alerting
 docs/           architecture, setup, Notion schema, personalization
+tests/          security tests: the email sender check, the read-only SQL guard
 tools/          public_check.py, the leak gate for forks
 ```
 

@@ -7,12 +7,14 @@
 #     sudo bash /opt/crm/deploy/install.sh
 #
 # Idempotent. To update later:
-#     sudo -u crm git -C /opt/crm pull && sudo bash /opt/crm/deploy/install.sh
+#     sudo git -C /opt/crm pull && sudo bash /opt/crm/deploy/install.sh
 #
-# Creates a dedicated `crm` system user that owns the checkout and runs every
-# job; nothing runs as root. Opens no ports: the bots long-poll Telegram and poll
-# IMAP, so the firewall allows SSH only. Installs `crm-run`, which runs a repo
-# script as that user with the venv and config, e.g. `crm-run scripts/doctor.py`.
+# Creates a dedicated `crm` system user that runs every job; nothing runs as root.
+# The code, venv and .env stay root-owned (the service user can read, not change,
+# what it runs); it writes only its own state: crm.config.json, secrets/ and
+# /var/lib/crm. Opens no ports: the bots long-poll Telegram and poll IMAP, so the
+# firewall allows SSH only. Installs `crm-run`, which runs a repo script as that
+# user with the venv and config, e.g. `crm-run scripts/doctor.py`.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [ "$(id -u)" = 0 ] || { echo "run as root: sudo bash $ROOT/deploy/install.sh"; exit 1; }
@@ -35,16 +37,22 @@ CRM_HOME=/home/crm   # public-check: ok (the service user's home; snaps need it 
 id crm >/dev/null 2>&1 || useradd --system --create-home --home-dir "$CRM_HOME" \
     --shell /usr/sbin/nologin crm
 usermod -aG systemd-journal crm        # so failure alerts can quote the unit's journal
-install -d -o crm -g crm -m 750 /var/lib/crm "$ROOT/secrets"
-chown -R crm:crm "$ROOT"
-chmod 600 "$ROOT/.env" "$ROOT/crm.config.json"
+# Root owns the code and venv; the service user reads them and owns only its state.
+chown -R root:root "$ROOT"
+chmod -R go-w "$ROOT"
+install -d -o crm -g crm -m 750 /var/lib/crm
+install -d -o crm -g crm -m 700 "$ROOT/secrets"
+chown -R crm:crm "$ROOT/secrets" "$ROOT/crm.config.json"
 chmod -R go-rwx "$ROOT/secrets"
-git config --system --add safe.directory "$ROOT" 2>/dev/null || true
+chmod 640 "$ROOT/crm.config.json"
+chown root:crm "$ROOT/.env"
+chmod 640 "$ROOT/.env"
 
 echo "--- python venv"
-sudo -u crm python3 -m venv "$ROOT/venv"
-sudo -u crm "$ROOT/venv/bin/pip" install -q --upgrade pip
-sudo -u crm "$ROOT/venv/bin/pip" install -q -r "$ROOT/requirements.txt"
+python3 -m venv "$ROOT/venv"
+"$ROOT/venv/bin/pip" install -q --upgrade pip
+"$ROOT/venv/bin/pip" install -q -r "$ROOT/requirements.txt"
+chmod -R go-w "$ROOT/venv"
 
 echo "--- crm-run helper"
 cat > /usr/local/bin/crm-run <<WRAPPER

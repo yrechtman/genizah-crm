@@ -10,6 +10,15 @@ WorkingDirectory=@ROOT@
 EnvironmentFile=@ROOT@/.env
 StateDirectory=crm
 StateDirectoryMode=0750
+# Sandbox: no privilege escalation, a private /tmp, a read-only OS.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
 ExecStart=@ROOT@/deploy/pipeline.sh
 TimeoutStartSec=4h
 ExecStopPost=@ROOT@/deploy/crm-post %n pipeline

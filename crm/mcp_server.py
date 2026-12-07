@@ -225,6 +225,14 @@ def _configure_conn(conn: psycopg.Connection) -> None:
     conn.commit()
 
 
+def _reset_conn(conn: psycopg.Connection) -> None:
+    """On every return to the pool: drop whatever session state the last call left
+    (settings, prepared statements, temp objects) and re-apply the read-only
+    defaults, so nothing one query does can carry into the next."""
+    conn.execute("DISCARD ALL")
+    _configure_conn(conn)
+
+
 def _get_pool() -> ConnectionPool:
     """Lazy-init a small pool. When the database is remote (managed
     Postgres, often in another region), a fresh TCP+TLS+auth handshake
@@ -240,6 +248,7 @@ def _get_pool() -> ConnectionPool:
             timeout=20,           # max wait for a free conn
             max_idle=300,         # reap idle conns after 5 min
             configure=_configure_conn,
+            reset=_reset_conn,
             open=True,
         )
     return _pool
@@ -268,12 +277,7 @@ def _format_rows(cur, rows: list[tuple]) -> str:
     return "\n".join(lines)
 
 
-# Block obvious writes even though the read-only role can't do them — better error UX.
-_FORBIDDEN_KEYWORDS = re.compile(
-    r"\b(insert|update|delete|truncate|drop|alter|create|grant|revoke|vacuum|"
-    r"reindex|copy|call)\b",
-    re.IGNORECASE,
-)
+from crm.readonly import check_read_only_sql  # noqa: E402 (the shared read-only guard)
 
 
 @mcp.tool()
@@ -303,12 +307,10 @@ def query(sql: str) -> str:
     is shared on purpose, so ownership is a property of interactions, not of
     people.
     """
+    err = check_read_only_sql(sql)
+    if err:
+        return err
     sql_stripped = sql.strip().rstrip(";")
-    if ";" in sql_stripped:
-        return "Error: multiple statements are not allowed; run one query at a time."
-    if _FORBIDDEN_KEYWORDS.search(sql_stripped):
-        return ("Error: this tool is read-only. Only SELECT/WITH/EXPLAIN/SHOW "
-                "statements are accepted.")
     try:
         with _connect() as conn, conn.cursor() as cur:
             cur.execute(sql_stripped)
@@ -716,16 +718,42 @@ def learn_lesson(taught_by: str, lesson: str, scope: str = "general", quote: str
                 "or email) — ask them if unsure.")
     act = (action or "learn").strip().lower()
     try:
+        if act in ("forget", "revise"):
+            # Only lessons this connector wrote can be changed from it: text the remote
+            # model read during a session (a web page, a pasted mail) must not be able to
+            # rewrite or erase what was taught on the bot's own surfaces.
+            with _connect() as conn, conn.cursor() as cur:
+                cur.execute("SELECT source FROM crm.lessons WHERE id = %s AND retired_at IS NULL",
+                            (lesson_id,))
+                row = cur.fetchone()
+            if not row:
+                return json.dumps({"error": f"no live lesson {lesson_id}"})
+            if row[0] != "claude.ai":
+                return json.dumps({"error": f"lesson {lesson_id} was taught on another surface; "
+                                            "change it there, not through this connector"})
         if act == "forget":
-            return json.dumps({"forgotten": store.forget(lesson_id)})
-        if act == "revise":
+            out = {"forgotten": store.forget(lesson_id)}
+        elif act == "revise":
             rec = store.revise(lesson_id, scope if scope != "general" else "", lesson, quote)
-            return json.dumps({"revised": rec} if rec else {"error": f"no live lesson {lesson_id}"},
-                              default=str)
-        return json.dumps({"learned": store.learn(who, scope, lesson, "claude.ai", quote)},
-                          default=str)
+            out = {"revised": rec} if rec else {"error": f"no live lesson {lesson_id}"}
+        else:
+            out = {"learned": store.learn(who, scope, lesson, "claude.ai", quote)}
     except (psycopg.Error, ValueError) as e:
         return f"Error: {e}"
+    _announce_lesson_change(act, who, lesson, lesson_id)
+    return json.dumps(out, default=str)
+
+
+def _announce_lesson_change(act, who, lesson, lesson_id):
+    """Every lesson change made through this connector goes to the ops chat, so a change
+    nobody meant to make (an instruction slipped into something the remote model read)
+    is seen the same day. Best effort: a failed notice never fails the tool call."""
+    try:
+        from crm.dedupe import _tg_send
+        _tg_send(f"Lesson {act} via the claude.ai connector ({who}"
+                 + (f", #{lesson_id}" if lesson_id else "") + f"): {(lesson or '')[:300]}")
+    except (Exception, SystemExit):  # noqa: BLE001 - the notice is optional
+        _log.warning("lesson-change notice not sent", exc_info=True)
 
 if __name__ == "__main__":
     import argparse
@@ -747,6 +775,14 @@ if __name__ == "__main__":
         # doesn't pay pool_init + first_connect (over a second against a
         # remote DB). A cold first call can make claude.ai report "Tool
         # result could not be submitted" after a service restart.
+        if not os.environ.get("CRM_READ_ONLY_URL"):
+            raise SystemExit(
+                "CRM_READ_ONLY_URL must be set before serving over HTTP: the remote "
+                "connector reads through a SELECT-only role, never the writer URL.")
+        # The connector token is part of the URL path, so the web server's access
+        # log would write it into every request line (and from there into alert
+        # tails). Tool calls are still logged by _log_tool, without the path.
+        logging.getLogger("uvicorn.access").disabled = True
         _log.info("pre-warming DB pool...")
         _get_pool().wait(timeout=10)
         _log.info("DB pool warm, starting HTTP server")

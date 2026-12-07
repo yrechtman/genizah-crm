@@ -6,7 +6,9 @@
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 JOB="${1:?usage: crm-alert <job> <message>}"
-MSG="${2:-}"
+# Secrets never leave the box in an alert: long hex runs (the MCP connector token,
+# API keys, hashes) are redacted.
+MSG="$(printf '%s' "${2:-}" | sed -E 's/[0-9A-Fa-f]{32,}/[redacted]/g')"
 . "$ROOT/deploy/env.sh"; load_dotenv "$ROOT/.env"
 
 RL_DIR="${CRM_STATE_DIR:-/var/lib/crm}/alerts"

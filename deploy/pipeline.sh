@@ -50,7 +50,8 @@ if [ -n "${GRANOLA_API_KEY:-}" ]; then run "granola" crm.granola_ingest; fi
 #    Only people you met or wrote to are ever enriched; each person is attempted
 #    once per rung and stamped, so spend is self-limiting. Skipped when the
 #    wallet is missing or below the floor.
-AGENTCASH="${AGENTCASH_CMD:-npx --yes agentcash@latest}"
+# Pinned (crm/agentcash_cli.py): the CLI holds the wallet key; bump AGENTCASH_VERSION deliberately.
+AGENTCASH="${AGENTCASH_CMD:-npx --yes agentcash@${AGENTCASH_VERSION:-0.17.1}}"
 WALLET_MIN_USD="${CRM_WALLET_MIN_USD:-0.50}"
 WALLET_OK=0
 if [ -f "$HOME/.agentcash/wallet.json" ] && command -v npx >/dev/null 2>&1; then

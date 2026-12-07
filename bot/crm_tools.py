@@ -1891,12 +1891,10 @@ def semantic_search(query: str, kind: str = "notes", limit: int = 10) -> str:
 
 # Model-written SQL, so three fences: the session is read-only and carries a statement
 # timeout (crm.readonly.connect, over the CRM_READ_ONLY_URL role), writes are refused
-# by keyword before they reach the database (a clearer error than the role's), and
+# by crm.readonly.check_read_only_sql before they reach the database, and
 # results stop at a row cap and an output cap that protect the context window.
 _SQL_ROW_LIMIT = 200
 _SQL_OUTPUT_CAP = 10_000  # chars
-_SQL_WRITES = re.compile(r"\b(insert|update|delete|truncate|drop|alter|create|grant|revoke|"
-                         r"vacuum|reindex|copy|call)\b", re.I)
 _SCHEMA_SQL = """
 SELECT c.table_name, c.column_name, c.data_type, c.is_nullable, d.description
 FROM information_schema.columns c
@@ -1975,11 +1973,9 @@ def query_network(sql: str) -> str:
     stmt = (sql or "").strip().rstrip(";").strip()
     if stmt.lower() in ("", "schema"):
         return _network_schema(readonly)  # never clipped: the model needs all of it
-    if ";" in stmt:
-        return "Error: multiple statements are not allowed; run one query at a time."
-    if _SQL_WRITES.search(stmt):
-        return ("Error: this tool is read-only. Only SELECT/WITH/EXPLAIN/SHOW "
-                "statements are accepted.")
+    err = readonly.check_read_only_sql(stmt)
+    if err:
+        return err
     try:
         with readonly.connect() as conn, conn.cursor(row_factory=tuple_row) as cur:
             cur.execute(stmt)

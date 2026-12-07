@@ -117,7 +117,8 @@ ALTER DEFAULT PRIVILEGES FOR ROLE <writer> IN SCHEMA crm GRANT SELECT ON TABLES 
 ```
 
 Add `CRM_READ_ONLY_URL` (same host, `crm_reader`) to `/opt/crm/.env`
-(`sudo -u crm nano /opt/crm/.env`), then `crm-run scripts/doctor.py db`.
+(`sudo nano /opt/crm/.env`; it's root-owned, readable by the service user), then
+`crm-run scripts/doctor.py db`.
 
 ## 7. VM: first run
 
@@ -142,7 +143,7 @@ Paid enrichment draws from an [AgentCash](https://agentcash.dev) wallet (USDC on
 Base, paid per request over x402). On the VM:
 
 ```bash
-sudo -u crm -H /snap/bin/npx --yes agentcash@latest balance   # creates the wallet on first run
+sudo -u crm -H /snap/bin/npx --yes agentcash@0.17.1 balance   # creates the wallet on first run
 ```
 
 Fund it with the deposit flow AgentCash shows you. The pipeline skips paid rungs
@@ -162,11 +163,14 @@ attempted once per rung, so a modest balance goes a long way.
 ## 11. Optional: the agent on email
 
 The email agent trusts **Gmail's DMARC verdict** (the `Authentication-Results`
-header) to know a message really came from a configured user. So:
+header, parsed clause by clause) to know a message really came from a configured
+user. So:
 
 - the bot mailbox must be **Gmail or Google Workspace**, and
 - each user's sending domain must publish a **DMARC** record (gmail.com does; check
-  your own domain). Mail that fails the check is ignored silently.
+  your own domain), ideally `p=quarantine` or `p=reject`. With `p=none`, Gmail
+  still delivers forged mail (marked `dmarc=fail`) and the bot's check is the only
+  thing that stops it. Mail that fails the check is ignored silently.
 
 Steps: create the mailbox and set `bot_email`; turn on 2-step verification and
 make an app password for IMAP (`CRM_EMAIL_PASSWORD`); create a Desktop OAuth
@@ -190,4 +194,4 @@ and `CRM_MCP_PUBLIC_HOST`, then `sudo systemctl enable --now crm-mcp`.
 - Undo a merge: `crm-run -m crm.person unmerge <dropped id>`.
 - Teach the agent: tell it what it got wrong; it records a lesson it reads every turn.
 - Add a list: a Notion database with a `Person` or `Organization` relation.
-- Update: `sudo -u crm git -C /opt/crm pull && sudo bash /opt/crm/deploy/install.sh`.
+- Update: `sudo git -C /opt/crm pull && sudo bash /opt/crm/deploy/install.sh`.

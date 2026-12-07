@@ -170,6 +170,25 @@ def _local(tag):
     return tag.rsplit("}", 1)[-1]
 
 
+# Untrusted archives: an xlsx/docx/pptx is a zip anyone can mail the bot. Cap what one
+# member may decompress to (a zip bomb stops here), and ignore cell references past
+# Excel's own last column (XFD = 16384): a forged "ZZZZZZZZZZ1" would otherwise make
+# the row renderer loop over billions of empty columns.
+_ZIP_MEMBER_MAX = 50 * 1024 * 1024
+_XLSX_MAX_COL = 16384
+
+
+def _zread(z, name):
+    """_zread(z, name), refusing a member that inflates past _ZIP_MEMBER_MAX."""
+    if z.getinfo(name).file_size > _ZIP_MEMBER_MAX:
+        raise ValueError(f"{name}: inflates past {_ZIP_MEMBER_MAX} bytes; not reading it")
+    with z.open(name) as f:
+        data = f.read(_ZIP_MEMBER_MAX + 1)
+    if len(data) > _ZIP_MEMBER_MAX:
+        raise ValueError(f"{name}: inflates past {_ZIP_MEMBER_MAX} bytes; not reading it")
+    return data
+
+
 def read_xlsx(data, name):
     """Every sheet as tab-separated rows, blank cells kept in place.
 
@@ -182,19 +201,19 @@ def read_xlsx(data, name):
         names = z.namelist()
         shared = []
         if "xl/sharedStrings.xml" in names:
-            root = ET.fromstring(z.read("xl/sharedStrings.xml"))
+            root = ET.fromstring(_zread(z, "xl/sharedStrings.xml"))
             shared = [_xml_text(si) for si in root if _local(si.tag) == "si"]
 
         titles = {}
         if "xl/workbook.xml" in names:
-            wb = ET.fromstring(z.read("xl/workbook.xml"))
+            wb = ET.fromstring(_zread(z, "xl/workbook.xml"))
             for i, sheet in enumerate(s for s in wb.iter() if _local(s.tag) == "sheet"):
                 rid = next((v for k, v in sheet.attrib.items() if k.endswith("}id")), None)
                 titles[rid or f"#{i}"] = sheet.get("name", f"Sheet{i + 1}")
 
         rels = {}
         if "xl/_rels/workbook.xml.rels" in names:
-            for rel in ET.fromstring(z.read("xl/_rels/workbook.xml.rels")):
+            for rel in ET.fromstring(_zread(z, "xl/_rels/workbook.xml.rels")):
                 rels[rel.get("Id")] = "xl/" + rel.get("Target", "").lstrip("/")
 
         out = []
@@ -204,7 +223,7 @@ def read_xlsx(data, name):
         for path in sheet_paths:
             title = by_path.get(path, os.path.basename(path)[:-4])
             rows_out = []
-            root = ET.fromstring(z.read(path))
+            root = ET.fromstring(_zread(z, path))
             for row in (r for r in root.iter() if _local(r.tag) == "row"):
                 cells = {}
                 width = 0
@@ -214,6 +233,10 @@ def read_xlsx(data, name):
                     idx = 0
                     for ch in (col.group(1) if col else "A"):
                         idx = idx * 26 + (ord(ch) - 64)
+                        if idx > _XLSX_MAX_COL:
+                            break
+                    if idx > _XLSX_MAX_COL:
+                        continue  # past Excel's last column: hostile or corrupt
                     v = next((x for x in c if _local(x.tag) == "v"), None)
                     is_str = next((x for x in c if _local(x.tag) == "is"), None)
                     if c.get("t") == "s" and v is not None:
@@ -236,7 +259,7 @@ def read_xlsx(data, name):
 
 def read_docx(data, name):
     with zipfile.ZipFile(io.BytesIO(data)) as z:
-        root = ET.fromstring(z.read("word/document.xml"))
+        root = ET.fromstring(_zread(z, "word/document.xml"))
     paras = [_xml_text(p) for p in root.iter() if _local(p.tag) == "p"]
     return "\n".join(p for p in paras if p.strip()), None
 
@@ -249,7 +272,7 @@ def read_pptx(data, name):
                          if re.match(r"ppt/slides/slide\d+\.xml$", n)),
                         key=lambda n: int(re.search(r"(\d+)", n).group(1)))
         for i, path in enumerate(slides, 1):
-            root = ET.fromstring(z.read(path))
+            root = ET.fromstring(_zread(z, path))
             lines = [_xml_text(p) for p in root.iter() if _local(p.tag) == "p"]
             body = "\n".join(line for line in lines if line.strip())
             if body:

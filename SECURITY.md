@@ -14,11 +14,20 @@ deployment of this repo accordingly.
   data. Never `0.0.0.0/0`. For admin access from a laptop, tunnel through the VM:
   `ssh -L 5433:<db-host>:<port> <vm>`.
 - **Least privilege for readers.** The agent's SQL tool and the MCP server connect
-  with `CRM_READ_ONLY_URL`, a role with SELECT grants only, and also force the
-  session read-only, so model-written SQL can't write even if the role is wrong.
+  with `CRM_READ_ONLY_URL`, a role with SELECT grants only, force the session
+  read-only, and run every model-written statement through an allowlist guard
+  (`crm/readonly.py`, `tests/test_sql_guard.py`). Pooled connections are reset
+  between calls, so no session setting outlives a query.
+- **The MCP token is a password in a URL.** Claude's custom connectors take it in
+  the path, so the server never logs request lines, and alerts and Error Reports
+  redact long hex strings. Treat the connector URL like a password; rotate the
+  token if it ever appears in a log, a chat or an email.
 - **Identity is the transport, never the content.** The agent answers only
   configured Telegram user ids and configured email senders whose mail passes
-  DMARC alignment. Text inside a message cannot grant access or authority.
+  DMARC alignment. Text inside a message cannot grant access or authority. The
+  DMARC verdict is parsed as clauses, never searched as text: Gmail copies the
+  sender-chosen envelope address into the same header (`tests/test_sender_auth.py`).
+  Publish DMARC with `p=quarantine` or `p=reject` on your users' domains.
 - **Exclusions at ingestion.** Meetings, mail and notes involving an address in
   `CRM_EXCLUDED_EMAILS` (family, your doctor, anyone) are dropped before anything
   is stored, by every automatic ingest path. What you deliberately tell the bot
@@ -26,7 +35,10 @@ deployment of this repo accordingly.
 - **Metadata, not mail.** Gmail ingest stores headers only, never bodies. (Mail
   you send *to the bot* is kept as its conversation history on your VM, like a
   chat log.)
-- **A dedicated service user.** Nothing runs as root.
+- **A dedicated, sandboxed service user.** Nothing runs as root. The code is
+  root-owned (the service can't rewrite what it runs), units run with
+  `NoNewPrivileges`, a private `/tmp` and a read-only OS, and only the enrichment
+  pipeline can see the AgentCash wallet.
 - **Reversible automation.** Every merge is snapshotted before it happens.
 
 ## Never commit

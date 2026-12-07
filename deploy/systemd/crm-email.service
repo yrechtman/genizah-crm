@@ -10,6 +10,17 @@ EnvironmentFile=@ROOT@/.env
 Environment=PYTHONPATH=@ROOT@:@ROOT@/scripts
 StateDirectory=crm
 StateDirectoryMode=0750
+# Sandbox: no privilege escalation, a private /tmp, a read-only OS.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+# The enrichment wallet lives in the service user's home; only crm-pipeline sees it.
+ProtectHome=yes
 ExecStart=@ROOT@/venv/bin/python -u @ROOT@/bot/email_bot.py
 Restart=always
 RestartSec=15
