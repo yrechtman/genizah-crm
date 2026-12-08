@@ -57,7 +57,7 @@ WALLET_OK=0
 if [ -f "$HOME/.agentcash/wallet.json" ] && command -v npx >/dev/null 2>&1; then
     BAL=$(timeout 180 $AGENTCASH balance 2>/dev/null \
           | python3 -c 'import sys,json; print(json.load(sys.stdin)["data"]["balance"])' 2>/dev/null || echo "")
-    if [ -n "$BAL" ] && python3 -c "import sys; sys.exit(0 if float('$BAL') >= $WALLET_MIN_USD else 1)"; then
+    if [ -n "$BAL" ] && python3 -c 'import sys; sys.exit(0 if float(sys.argv[1]) >= float(sys.argv[2]) else 1)' "$BAL" "$WALLET_MIN_USD" 2>/dev/null; then
         WALLET_OK=1
         echo "wallet: \$$BAL"
     else

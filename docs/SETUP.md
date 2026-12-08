@@ -182,7 +182,8 @@ Mail the bot from a user's address to ask it things; BCC it on a thread to log i
 
 ## 12. Optional: MCP server
 
-`crm-mcp.service` serves a read-only MCP over the CRM for Claude clients. It binds
+`crm-mcp.service` serves an MCP over the CRM for Claude clients: read-only SQL and
+search, plus `learn_lesson`, which writes to `crm.lessons`. It binds
 to 127.0.0.1. Put a TLS reverse proxy in front (Caddy is the shortest path), open
 its port (`sudo ufw allow 443`), set `CRM_MCP_TOKEN` (32+ random hex characters)
 and `CRM_MCP_PUBLIC_HOST`, then `sudo systemctl enable --now crm-mcp`.
@@ -195,3 +196,15 @@ and `CRM_MCP_PUBLIC_HOST`, then `sudo systemctl enable --now crm-mcp`.
 - Teach the agent: tell it what it got wrong; it records a lesson it reads every turn.
 - Add a list: a Notion database with a `Person` or `Organization` relation.
 - Update: `sudo git -C /opt/crm pull && sudo bash /opt/crm/deploy/install.sh`.
+
+## Backups
+
+Three places hold state; back up all three.
+
+- **Postgres** is the system of record. Turn on your provider's daily backups
+  (managed Postgres usually has them on by default) and check you can restore one.
+- **Notion** keeps page history, and the bridge can rebuild most of it from Postgres.
+- **The VM** holds what lives nowhere else: `/var/lib/crm` (reminders, conversation
+  memory, the email bot's ledger, sync cursors, dedupe artifacts) and, in `/opt/crm`,
+  `.env`, `crm.config.json` and `secrets/` (Google tokens). Turn on your provider's
+  weekly VM backups, or copy those somewhere private on a schedule.

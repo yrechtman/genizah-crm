@@ -50,7 +50,7 @@ rename a property in Notion and in the code together, or not at all.
 | CRM Meeting ID | number | bridge key (`crm.meetings.id`) |
 | Google Event ID | text | lets Granola notes find their meeting row |
 | Granola ID | text | a row with one is never re-attached |
-| Note Key | text | idempotency key for notes the bot logs |
+| Note Key | text | optional: an id from whatever created the note (your own scripts), copied to Postgres |
 | Owner | person | whose interaction |
 | Organizations, People | relations to the masters | |
 
@@ -70,9 +70,10 @@ rename a property in Notion and in the code together, or not at all.
 | Source | select |
 | Domain, Description, Last Meeting, Next Meeting, Last Email | rollups from Organization |
 
-The default options describe an investor's deal pipeline. Rename them to match
-yours (a sales or hiring pipeline works the same way); the bot reads them live.
-Keep the property names.
+The default options describe an investor's deal pipeline. Lead Source, Pass
+Reason and Source options are yours to rename; the bot reads them live. Status
+options are fixed, because the agent's pipeline rules name them (see
+PERSONALIZE.md). Keep the property names.
 
 ## Error Reports (ops queue)
 

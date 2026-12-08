@@ -41,7 +41,6 @@ import os
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -252,35 +251,6 @@ def call_minerva(records: list[dict]) -> dict:
     if not parsed.get("success"):
         raise RuntimeError(f"agentcash CLI returned failure: {parsed}")
     return parsed.get("data", {})
-
-
-def _first_json_object(s: str) -> str:
-    """Extract the first balanced JSON object from a string."""
-    depth = 0
-    start = -1
-    in_str = False
-    esc = False
-    for i, ch in enumerate(s):
-        if esc:
-            esc = False
-            continue
-        if ch == "\\":
-            esc = True
-            continue
-        if ch == '"':
-            in_str = not in_str
-            continue
-        if in_str:
-            continue
-        if ch == "{":
-            if depth == 0:
-                start = i
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth == 0 and start >= 0:
-                return s[start : i + 1]
-    raise ValueError(f"no balanced JSON object found in:\n{s[:300]}")
 
 
 # ---------------------------------------------------------------------------

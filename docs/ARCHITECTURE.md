@@ -25,7 +25,7 @@ keeps the two in step under a strict rule: **every field has exactly one writer.
                                                        │
      Telegram ─┐                                       │
      Email ────┴─► bot/ (one Claude agent, ~30 tools) ─┘ reads Postgres read-only,
-                                                         writes Notion
+                                                         writes Notion + lessons
 ```
 
 One small VM runs everything on systemd timers. Nothing listens on a public port:
@@ -101,8 +101,10 @@ people, notes and companies for semantic search.
 ## Dedupe
 
 `crm/dedupe.py` and `crm/dedupe_reroute.py`, weekly. Candidate tiers: **T1** two
-people with the same LinkedIn profile; **T2/T3** weaker name/domain/email signals.
-A cheap model judges every pair in batches under a hard cost cap. A stronger
+people with the same LinkedIn profile; **T2** a shared name plus a shared domain or
+email; **T3** a shared name plus overlapping titles. The weekly run has a cheap
+model judge every T1 and T2 pair in batches under a hard cost cap; T3 pairs only
+meet on a name, so they are judged only when you ask (`--tiers T3`). A stronger
 "skeptic" model then re-judges the pairs that aren't clear-cut, with richer
 evidence (both people's meetings, mail and work history). A standing policy routes
 the verdicts: a confident yes is merged, a confident no is rejected, and what's
@@ -128,7 +130,8 @@ and `python -m crm.person unmerge <dropped id>` reverses it.
 - **Lessons** (`crm.lessons`) load on every turn: corrections become scoped rules,
   not prompt edits. **Writing guides** (`bot/skills/<user>/`) are markdown the agent
   loads by name.
-- Reads go to Postgres through a read-only role and session; writes go to Notion.
+- Reads go to Postgres through a read-only role and session; writes go to Notion
+  (the one exception is the lessons store, `crm.lessons`).
   Merges are reversible. Failures are filed to Error Reports with a traceback and
   no message content.
 
@@ -145,7 +148,7 @@ and `python -m crm.person unmerge <dropped id>` reverses it.
 | `crm-granola-notion.timer` | 6-hourly | attach Granola summaries to Notion Interactions |
 | `crm-reminders.timer` | 5 min | deliver due reminders |
 | `crm-telegram` / `crm-email` | always | the agent |
-| `crm-mcp` (optional) | always | read-only MCP server over the CRM |
+| `crm-mcp` (optional) | always | MCP server over the CRM: read-only, except it can record lessons |
 
 Every scheduled writer takes one shared lock, so exactly one runs at a time. A failed unit
 alerts Telegram (`CRM_OPS_CHAT_ID`) and/or email, and files a deduplicated row in

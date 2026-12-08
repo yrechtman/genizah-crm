@@ -969,7 +969,6 @@ def choose_keep(pa: dict, pb: dict, stats: dict) -> tuple[int, int]:
                   "company_domain", "company_name", "location_city",
                   "location_country", "linkedin_url", "enrichment_source")
         return sum(1 for f in fields if p.get(f)) + (1 if p.get("has_bio") else 0)
-    ra, rb = richness(pa), richness(pb)
     ma = stats.get(pa["id"], (0, None))[0]
     mb = stats.get(pb["id"], (0, None))[0]
     ka = (richness(pa), ma, -pa["id"])

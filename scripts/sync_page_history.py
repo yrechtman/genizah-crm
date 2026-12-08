@@ -24,7 +24,7 @@ Usage:
 import argparse
 
 from crmlists import discover_lists
-from notionlib import (INTERACTIONS_DB, NOTION_ID_TO_USER, ORGS_DB, PEOPLE_DB, api,
+from notionlib import (INTERACTIONS_DB, NOTION_ID_TO_USER, ORGS_DB, api,
                        query_all)
 
 MARKER = "Relationship history"

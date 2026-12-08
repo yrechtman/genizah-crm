@@ -164,7 +164,7 @@ def api(method, path, payload=None, attempt=0):
             time.sleep(float(e.headers.get("Retry-After") or min(2 ** attempt, 30)))
             return api(method, path, payload, attempt + 1)
         raise RuntimeError(f"{method} {path} -> {e.code}: {body[:500]}") from None
-    except OSError as e:  # URLError, socket.timeout (pre-3.10 it isn't TimeoutError), conn resets
+    except OSError as e:  # URLError, socket.timeout, connection resets
         # urllib wraps a failure to connect or send in URLError: the request never
         # fully went out, so any method may go again. A bare OSError (read timeout,
         # reset) comes after it was sent, and a create may already have landed.

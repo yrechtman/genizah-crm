@@ -39,7 +39,7 @@ it rather than run it untouched.
   an enrichment waterfall (Minerva → Exa + LLM judge → company firmographics)
   paid per call from an AgentCash wallet; relationship summaries; pgvector
   embeddings; weekly dedupe with reversible merges; the hourly Notion bridge; an
-  optional read-only MCP server.
+  optional MCP server so Claude apps can query the CRM (read-only, except lessons).
 - **The agent** (`bot/`): one Claude loop behind Telegram and email. It finds and
   updates people and companies, logs notes, works the pipeline, searches
   everything semantically, runs read-only SQL, sets reminders, and learns from
@@ -55,6 +55,12 @@ A small VM (2 vCPU / 4 GB is plenty), a small managed Postgres with pgvector,
 Claude API usage for the agent and judges, a few cents of OpenAI embeddings, and
 enrichment at a few cents per person, only for people you met or wrote to,
 attempted once each. There are no SaaS seats.
+
+Two choices drive the bill. Claude: the agent answers on a fast model and escalates
+to the strongest one (`CRM_REVIEW_MODEL`) only when its checks find doubt; point
+both at cheaper models in `.env` to trade quality for cost. Enrichment: it pays per
+lookup from an [AgentCash](https://agentcash.dev) wallet holding USDC (a dollar
+stablecoin) on Base. With no wallet, enrichment is skipped and everything else runs.
 
 ## Get started
 
@@ -87,7 +93,10 @@ scripts/        bootstrap_notion.py (creates the Notion side), doctor.py (setup 
 schema/         Postgres schema (apply once; later changes as numbered files)
 deploy/         install.sh, pipeline + dedupe runners, systemd units, alerting
 docs/           architecture, setup, Notion schema, personalization
-tests/          security tests: email sender check, read-only SQL guard, forwarded mail
+tests/          what CI runs on every push: every module imports against the pinned
+                dependencies, plus security tests (email sender check, read-only SQL
+                guard, forwarded mail). The Notion bridge and dedupe have no unit tests
+                yet; they were checked end to end on a fresh VM.
 tools/          public_check.py, the leak gate for forks
 ```
 

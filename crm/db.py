@@ -7,7 +7,6 @@ from __future__ import annotations
 import os
 import time
 from contextlib import contextmanager
-from pathlib import Path
 
 import psycopg
 
@@ -47,25 +46,3 @@ def connect():
             time.sleep(CONNECT_BACKOFF * (attempt + 1))
     with conn:  # commits or rolls back, then closes: same as `with psycopg.connect()`
         yield conn
-
-
-def run_sql_file(path: str | Path) -> None:
-    """Execute a .sql file against the database."""
-    sql = Path(path).read_text()
-    with connect() as conn, conn.cursor() as cur:
-        cur.execute(sql)
-        conn.commit()
-
-
-def column_exists(cur, schema: str, table: str, column: str) -> bool:
-    """True if the column exists. Lets code that ships ahead of a schema
-    migration degrade gracefully instead of failing until the migration is
-    applied."""
-    cur.execute(
-        """
-        SELECT 1 FROM information_schema.columns
-        WHERE table_schema = %s AND table_name = %s AND column_name = %s
-        """,
-        (schema, table, column),
-    )
-    return cur.fetchone() is not None

@@ -23,7 +23,6 @@ domains, which covers colleagues who aren't CRM users).
 """
 from __future__ import annotations
 
-from typing import Iterable
 
 from crm.config import cfg
 
@@ -31,16 +30,6 @@ from crm.config import cfg
 def is_team(email: str | None) -> bool:
     """True if this address is one of us (so: never a CRM contact, always is_self)."""
     return cfg().is_team(email)
-
-
-def any_team(emails: Iterable[str | None]) -> bool:
-    return any(is_team(e) for e in emails)
-
-
-def all_team(emails: Iterable[str | None]) -> bool:
-    """True when every participant is one of us: an internal-only interaction."""
-    addrs = [e for e in emails if e]
-    return bool(addrs) and all(is_team(e) for e in addrs)
 
 
 # Whose calendar colors ARE the category system (crm.category_map; the user with

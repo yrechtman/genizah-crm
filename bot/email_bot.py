@@ -11,8 +11,10 @@ I keep?") can actually be answered.
 
 Every inbound mail is processed exactly once, recorded in a content-free ledger
 keyed by Message-ID (`_intake`, `_ledger`), behind loop guards (its own mail,
-auto-replies, a per-thread breaker, a poison-message cap). The ledger, a poll stamp
-and a canary mail are what a watchdog audits from outside. Turns run in parallel
+auto-replies, a per-thread breaker, a poison-message cap). The ledger and a poll
+stamp are for an outside watchdog (bring your own; none ships here) to check that
+mail is flowing; it can send a canary mail (CANARY_HEADER), ledgered but never
+answered. Turns run in parallel
 across conversations and in order within one (EMAIL_WORKERS, "intake concurrency"
 below).
 
@@ -419,8 +421,7 @@ def _landing_issues(ev, reply):
     every BCC leaves a record (an interaction, a status); or a reply that wants to be
     written. Each earns the deep pass, not a mail. -> [(code, issue)]: the issue is
     what the agent is told; the code is the content-free reason the ledger keeps
-    (meta["escalated"]), which is how a watchdog tells a failing tool from a
-    double-check."""
+    (meta["escalated"]), which tells a failing tool from a double-check."""
     issues = [("unlanded", f) for f in ev["failed"]]
     if not ev["did"]:
         issues.append(("no-write", "no CRM change was made — no interaction logged, no "
@@ -599,8 +600,7 @@ class _Intent:
 # a handled mail shows up again. Content-free like the rest of the observability
 # path: ids, kinds, outcomes, tool names + counts, timings. It makes intake idempotent
 # (a mail with a "done" line never runs again, even if \Seen didn't stick), caps a
-# poison message, feeds the per-thread breaker, and is what a watchdog audits from
-# outside.
+# poison message, feeds the per-thread breaker, and is what a watchdog reads.
 LEDGER = os.path.join(os.environ.get("BOT_LEDGER_DIR") or os.environ.get("CRM_STATE_DIR")
                       or "/var/lib/crm", "email-ledger.jsonl")
 POLL_STAMP = os.path.join(os.path.dirname(LEDGER), "email-poll.stamp")  # mtime = last good poll

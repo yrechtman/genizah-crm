@@ -1,11 +1,13 @@
 # Python 3.10+ (Ubuntu 24.04 ships 3.12). One venv for the whole repo.
-anthropic>=0.40              # the agent, the judges, relationship context
-openai>=1.30                 # embeddings (text-embedding-3-small, 1536-d)
-psycopg[binary]>=3.2
-psycopg_pool>=3.2            # MCP server connection pool
-python-dotenv>=1.0
-requests>=2.31
-google-api-python-client>=2.0
-google-auth-httplib2>=0.2
-google-auth-oauthlib>=1.2
-mcp>=1.27,<2                 # optional read-only MCP server (FastMCP API)
+# Pinned to the versions the end-to-end test deploy ran on. Upgrade deliberately:
+# bump a pin, re-run the checks and a bridge/agent smoke test, then commit.
+anthropic==2.18.0                  # the agent, the judges, relationship context
+openai==3.65.0                     # embeddings (text-embedding-3-small, 1536-d)
+psycopg[binary]==3.3.9
+psycopg_pool==3.3.3                # MCP server connection pool
+python-dotenv==1.2.4
+requests==2.34.2
+google-api-python-client==2.203.0
+google-auth-httplib2==0.4.4
+google-auth-oauthlib==1.5.0
+mcp==1.30.0                        # optional MCP server (FastMCP API)

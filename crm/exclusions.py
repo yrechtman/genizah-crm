@@ -47,11 +47,3 @@ def any_excluded(emails: Iterable[str | None]) -> bool:
     the whole interaction is skipped, not just the excluded participant.
     """
     return any(is_excluded(e) for e in emails)
-
-
-def excluded_subset(emails: Iterable[str | None]) -> set[str]:
-    """The excluded addresses present in the iterable (for log messages)."""
-    return {
-        e.strip().lower() for e in emails
-        if e and e.strip().lower() in EXCLUDED_EMAILS
-    }

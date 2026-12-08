@@ -35,10 +35,13 @@ improves. Prefer it to editing prompts.
 
 ## 3. Your pipeline
 
-The Dealflow list's Status, Lead Source and Pass Reason options are plain Notion
-selects: rename and reorder them to match your process. The agent reads the
-options live. Keep the property *names* (they're API contract), or rename them in
-code and Notion together.
+The Dealflow list's Lead Source and Pass Reason options are plain Notion selects:
+rename and reorder them to match your process. The agent reads them live.
+
+Status is different: the agent's pipeline rules name its stages (new deals start
+at On Radar, a pass moves to Passed), so its options are fixed. Rename a stage in
+`bot/agent.py`, `bot/crm_tools.py` and `bot/email_bot.py` together with Notion, or
+not at all. Keep every property *name* too (they're API contract).
 
 Don't need a deal pipeline? Run `scripts/bootstrap_notion.py --no-dealflow` (or
 clear `notion.dealflow_db`) and the pipeline tools turn off. Add your own lists instead (any database with a `Person` or

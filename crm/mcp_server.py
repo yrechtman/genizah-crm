@@ -32,7 +32,6 @@ import functools
 import json
 import logging
 import os
-import re
 import time
 from contextlib import contextmanager
 
@@ -80,7 +79,7 @@ def _log_tool(fn):
                 _log.info("tool=%s args=(%s) ms=%d result_type=%s",
                           fn.__name__, sig, ms, type(result).__name__)
             return result
-        except Exception as e:
+        except Exception:
             ms = int((time.perf_counter() - t0) * 1000)
             _log.exception("tool=%s args=(%s) ms=%d ERROR", fn.__name__, sig, ms)
             raise

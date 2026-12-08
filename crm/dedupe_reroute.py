@@ -45,16 +45,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
-import time
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
 from crm.db import connect
 from crm.dedupe import (
-    DEDUPE_DIR, JUDGE_SCHEMA, MODEL_PRICES, PROMPT_PATH,
-    canon_first, name_tokens,
+    DEDUPE_DIR, JUDGE_SCHEMA, MODEL_PRICES, canon_first, name_tokens,
     pull_persons, pull_contacts, pull_meeting_stats, _person_context,
 )
 

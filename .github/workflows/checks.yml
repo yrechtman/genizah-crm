@@ -30,6 +30,15 @@ jobs:
       - name: Compile
         run: python3 -m compileall -q crm bot scripts tools tests
 
+      - name: Install pinned dependencies
+        run: python3 -m pip install -q -r requirements.txt ruff==0.14.0
+
+      - name: Lint (unused code, undefined names)
+        run: ruff check --select F crm bot scripts tools tests
+
+      - name: Every module imports
+        run: python3 tests/import_all.py
+
       - name: Security tests
         run: |
           python3 tests/test_sender_auth.py
