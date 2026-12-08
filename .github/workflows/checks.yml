@@ -1,0 +1,39 @@
+# Runs on every push and pull request. The leak gate is the important one: it
+# fails on API keys, real email addresses, IPs, Notion-style ids, wallet
+# addresses and home paths before they sit in a public repo for long. (Forks:
+# also run it locally with your private PUBLIC_CHECK_DENYLIST before pushing.)
+name: checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # Actions pinned to exact commits, so an upstream tag can't change under us.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Leak gate
+        run: python3 tools/public_check.py
+
+      - name: Compile
+        run: python3 -m compileall -q crm bot scripts tools tests
+
+      - name: Security tests
+        run: |
+          python3 tests/test_sender_auth.py
+          python3 tests/test_sql_guard.py
+
+      - name: Shell syntax
+        run: for f in deploy/*.sh deploy/crm-alert deploy/crm-post; do bash -n "$f"; done

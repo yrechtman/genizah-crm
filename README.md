@@ -1,5 +1,7 @@
 # genizah
 
+[![checks](https://github.com/yrechtman/genizah-crm/actions/workflows/checks.yml/badge.svg)](https://github.com/yrechtman/genizah-crm/actions/workflows/checks.yml)
+
 **A personal relationship CRM that never forgets.** Notion is the interface for
 humans, Postgres is the system of record for machines, and one Claude agent
 answers you on Telegram and email.
