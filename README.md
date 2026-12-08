@@ -2,24 +2,29 @@
 
 [![checks](https://github.com/yrechtman/genizah-crm/actions/workflows/checks.yml/badge.svg)](https://github.com/yrechtman/genizah-crm/actions/workflows/checks.yml)
 
-**A personal relationship CRM that never forgets.** Notion is the interface for
-humans, Postgres is the system of record for machines, and one Claude agent
-answers you on Telegram and email.
+**A personal CRM that takes action.** Forward it a deal and it's on your pipeline,
+founders linked. BCC it on a pass and the deal is marked passed, with the reason.
+Ask who you know at a company and it answers from your real meetings and mail. Tell
+it to log a note, remind you next week, or send the thread a few intro ideas, and
+it does.
 
-*By Yoni Rechtman ([99% Derisible](https://99d.substack.com))*
+Notion is the interface for humans, Postgres is the system of record for machines,
+and one Claude agent does the work, on Telegram and email.
 
-> A *genizah* is the storeroom where a synagogue keeps worn-out texts that may
-> never be thrown away. This one keeps everyone you've met, everything you said,
-> and who knows whom.
+*By Yoni Rechtman: [99% Derisible](https://99d.substack.com) · [X](https://x.com/yrechtman) · [LinkedIn](https://www.linkedin.com/in/yonirechtman)*
 
-It ingests your calendar, Gmail metadata and Granola notes; enriches the people
-you actually meet through a pay-per-call waterfall; dedupes them weekly with an
-LLM judge whose every merge can be undone; embeds people, notes and companies for
-semantic search; and keeps Notion in sync hourly under a one-writer-per-field
-contract. You keep working in Notion. The machine keeps it fresh.
+> A *genizah* is the storeroom where a synagogue keeps worn-out texts it may never
+> throw away. Keeping things is the easy part. This one acts on them.
+
+Underneath, it ingests your calendar, Gmail metadata and Granola notes; enriches
+the people you actually meet through a pay-per-call waterfall; dedupes them weekly
+with an LLM judge whose every merge can be undone; embeds people, notes and
+companies for semantic search; and keeps Notion in sync hourly under a
+one-writer-per-field contract. You keep working in Notion. The machine keeps it
+fresh.
 
 This is the reference implementation behind
-[genizah: a CRM that never forgets](https://99d.substack.com/p/genizah). It was
+[the genizah post on 99% Derisible](https://99d.substack.com/p/genizah). It was
 extracted from a working personal deployment and generalized, so expect to adapt
 it rather than run it untouched.
 
@@ -97,8 +102,9 @@ never bodies, and excluded addresses are dropped at ingestion.
 
 ## Author
 
-Built by Yoni Rechtman ([99% Derisible](https://99d.substack.com)). It started
-as his own CRM; this is the version you can make yours.
+Built by Yoni Rechtman: [99% Derisible](https://99d.substack.com) ·
+[X](https://x.com/yrechtman) · [LinkedIn](https://www.linkedin.com/in/yonirechtman).
+It started as his own CRM; this is the version you can make yours.
 
 ## License
 
