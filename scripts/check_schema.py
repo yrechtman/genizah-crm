@@ -148,7 +148,7 @@ def check_hygiene():
     # a fresh clone has no secrets/ or data/ yet, so a bare name would look unignored.
     paths = (".env", "crm.config.json", "secrets/", "data/")
     for path in paths:
-        ok = subprocess.run(["git", "-C", nl.ROOT, "check-ignore", "-q", path],
+        ok = subprocess.run(["git", "-c", f"safe.directory={nl.ROOT}", "-C", nl.ROOT, "check-ignore", "-q", path],
                             check=False).returncode == 0
         check(ok, f"{path} is NOT gitignored — secrets/personal data would land in git")
     print(f"  {len(paths)} paths checked: {', '.join(paths)}", flush=True)

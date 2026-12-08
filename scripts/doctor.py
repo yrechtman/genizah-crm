@@ -88,7 +88,7 @@ def check_config():
         if not u.notion_user_id:
             skip(f"{u.email}: no notion_user_id (Owner fields won't be stamped)")
     for p in (".env", "crm.config.json", "secrets/", "data/"):
-        r = subprocess.run(["git", "-C", str(ROOT), "check-ignore", "-q", p], check=False)
+        r = subprocess.run(["git", "-c", f"safe.directory={ROOT}", "-C", str(ROOT), "check-ignore", "-q", p], check=False)
         if r.returncode not in (0, 128):
             bad(f"{p} is not gitignored", "restore .gitignore; never commit it")
 

@@ -69,7 +69,7 @@ OK_UUIDS = {"00000000-0000-0000-0000-000000000000"}
 
 def files() -> list[Path]:
     try:
-        out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-co", "--exclude-standard"],
+        out = subprocess.run(["git", "-c", f"safe.directory={ROOT}", "-C", str(ROOT), "ls-files", "-co", "--exclude-standard"],
                              check=True, capture_output=True, text=True).stdout
         paths = [ROOT / p for p in out.splitlines() if p]
     except (subprocess.CalledProcessError, FileNotFoundError):
