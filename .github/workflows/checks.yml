@@ -34,6 +34,7 @@ jobs:
         run: |
           python3 tests/test_sender_auth.py
           python3 tests/test_sql_guard.py
+          python3 tests/test_forwarded_material.py
 
       - name: Shell syntax
         run: for f in deploy/*.sh deploy/crm-alert deploy/crm-post; do bash -n "$f"; done

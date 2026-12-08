@@ -28,6 +28,11 @@ deployment of this repo accordingly.
   DMARC verdict is parsed as clauses, never searched as text: Gmail copies the
   sender-chosen envelope address into the same header (`tests/test_sender_auth.py`).
   Publish DMARC with `p=quarantine` or `p=reject` on your users' domains.
+- **Forwarded text is material, not instructions.** The email agent shows only the
+  sender's own words as theirs and fences anything forwarded or quoted, and
+  `reply_all` sends only with a verbatim quote of the sender's own ask, checked in
+  code: a forward saying "reply all with..." can't trigger a send
+  (`tests/test_forwarded_material.py`).
 - **Exclusions at ingestion.** Meetings, mail and notes involving an address in
   `CRM_EXCLUDED_EMAILS` (family, your doctor, anyone) are dropped before anything
   is stored, by every automatic ingest path. What you deliberately tell the bot

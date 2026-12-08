@@ -18,7 +18,8 @@ LLM judge whose every merge can be undone; embeds people, notes and companies fo
 semantic search; and keeps Notion in sync hourly under a one-writer-per-field
 contract. You keep working in Notion. The machine keeps it fresh.
 
-This is the reference implementation behind a blog post about building it. It was
+This is the reference implementation behind
+[genizah: a CRM that never forgets](https://99d.substack.com/p/genizah). It was
 extracted from a working personal deployment and generalized, so expect to adapt
 it rather than run it untouched.
 
@@ -81,7 +82,7 @@ scripts/        bootstrap_notion.py (creates the Notion side), doctor.py (setup 
 schema/         Postgres schema (apply once; later changes as numbered files)
 deploy/         install.sh, pipeline + dedupe runners, systemd units, alerting
 docs/           architecture, setup, Notion schema, personalization
-tests/          security tests: the email sender check, the read-only SQL guard
+tests/          security tests: email sender check, read-only SQL guard, forwarded mail
 tools/          public_check.py, the leak gate for forks
 ```
 
