@@ -25,13 +25,13 @@ rename a property in Notion and in the code together, or not at all.
 
 | Property | Type | Writer |
 |---|---|---|
-| Name | title | human wins; bridge for new rows |
-| Email | email | human wins; never displaced by the bridge |
+| Name | title | a Notion edit (yours or the bot's) wins; bridge for new rows |
+| Email | email | a Notion edit wins; never displaced by the bridge |
 | Other Emails | text | bridge appends addresses it has seen |
 | CRM ID | number | bridge only (`crm.persons.id`) |
 | Context | text | bridge only (generated relationship summary) |
 | Affiliation, Job Titles, Location | text | bridge fill-if-empty / human |
-| LinkedIn | url | human wins; bridge fill-if-empty |
+| LinkedIn | url | a Notion edit wins; bridge fill-if-empty |
 | Last Contact | date | bridge only |
 | Roles | multi-select | human |
 | Source | select: Manual, Email, Telegram, Auto-sync | whoever created the row |

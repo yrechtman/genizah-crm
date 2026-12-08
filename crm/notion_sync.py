@@ -34,13 +34,13 @@ Design contract:
     in PG and writes the minted CRM ID back; re-resolves ids that went stale
     (merged away, split off) and collapses a PG-merged pair's two pages through
     scripts/dupes.py; files whatever needs a human into the Error Reports queue.
-    Treats human edits to shared fields (Name / Email / LinkedIn on people, Name
-    on orgs) as truth and overrides PG, but only on pages a PERSON edited since
-    the previous poll (`last_edited_by` must resolve to a person, not an
-    integration; see `_human_edit_since`); the first run arms the cursor, so
-    pre-existing drift is never mass-applied. Folds addresses added in Notion
-    into crm.contacts, and Type=Note Interactions rows into crm.meeting_notes +
-    crm.note_links. Every PG write is logged. No deletes, ever. An org's Domain
+    Treats an edit to a shared field (Name / Email / LinkedIn on people, Name on
+    orgs) as truth and overrides PG, judged field by field: a field whose value
+    changed since the previous poll was edited, by a person or by a bot's
+    correction, whoever touched the page last (see `changed_fields`). The first
+    run arms the cursor, so pre-existing drift is never mass-applied. Folds
+    addresses added in Notion into crm.contacts, and Type=Note Interactions rows
+    into crm.meeting_notes + crm.note_links. Every PG write is logged. No deletes, ever. An org's Domain
     is never re-keyed from Notion (domain is the companies primary key;
     re-keying needs a human).
 
@@ -60,12 +60,14 @@ Usage:
 Backfill (one-time, resumable/idempotent; re-running skips synced rows):
     python -m crm.notion_sync push --backfill   # all history + CRM ID stamping
 
-State (poll cursor, backfill progress, last-seen Dealflow statuses) lives in the
+State (poll cursor, backfill progress, last-seen Dealflow statuses and shared
+field values) lives in the
 machine state dir: $CRM_STATE_DIR, default /var/lib/crm. Set it for a local run.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import http.client
 import json
 import os
@@ -657,20 +659,57 @@ def is_robot(email: str) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# "Did a HUMAN change this?" — the gate on every Notion→PG override
+# "Was this FIELD edited?" — the gate on every Notion→PG override
 # ---------------------------------------------------------------------------
-# Human-edit-wins cannot arm on `last_edited_time > cursor` alone: that is true of
-# every page this sync just pushed to. Push runs before poll and the cursor is
-# stamped at poll start, so the bridge's own writes would come back on the next
-# cycle as "a human corrected this", and PG's enriched name / linkedin_url would be
-# replaced by whatever stale text the Notion row held. A bot that writes an `Owner`
-# people-property would arm it the same way.
+# The bridge remembers each page's shared fields as it last saw them (a short hash
+# per field, in the state file). A field whose value no longer matches was edited
+# in Notion since the last poll, by a person or by a bot making a correction, and
+# its new value overrides PG.
 #
-# Notion tells us who: `last_edited_by`. Integrations are `bot` users, people are
-# `person` users. Each editor id is resolved once per run. If the token can't read
-# user info (the capability is optional), fall back to the users in crm.config.json
-# (their `notion_user_id`), so a lookup failure degrades to "only our users count",
-# never to "nobody does".
+# Who last touched the PAGE can't answer this. Any later write to the page (this
+# bridge stamping Last Contact, a bot setting Owner) replaces `last_edited_by`, so
+# a person's correction was dropped whenever the bridge touched the page first, and
+# a correction made through the bot never counted at all. Nor can the edit time
+# alone: the bridge's own push writes come back on the next poll as "edited".
+# Field values don't have either problem: on an existing page the bridge writes a
+# shared field only with PG's own value (the LinkedIn fill), which leaves nothing
+# to override.
+#
+# A page with no baseline yet (the run that first records baselines, a page made
+# since the last poll) falls back to the page-level rule: a PERSON edited the page
+# since the cursor. With no cursor (the first run ever) nothing overrides.
+SHARED_FIELDS = {"person": ("name", "email", "linkedin"), "org": ("name",)}
+
+
+def _field_hash(value) -> str:
+    return hashlib.blake2b((value or "").encode(), digest_size=6).hexdigest()
+
+
+def field_baseline(kind: str, row: dict) -> str:
+    """The row's shared fields as one state-file string (hashes, never the values)."""
+    return ":".join(_field_hash(row.get(f)) for f in SHARED_FIELDS[kind])
+
+
+def changed_fields(kind: str, row: dict, baselines: dict, cursor) -> set[str]:
+    """The shared fields edited in Notion since the last poll."""
+    fields = SHARED_FIELDS[kind]
+    base = baselines.get(row["page_id"])
+    if base is None:
+        return set(fields) if _human_edit_since(row, cursor) else set()
+    return {f for f, h in zip(fields, base.split(":")) if _field_hash(row.get(f)) != h}
+
+
+def record_baselines(state: dict, kind: str, rows: list[dict]) -> None:
+    """Baseline = what this poll read. Pages gone from Notion drop out."""
+    state.setdefault("field_baselines", {})[kind] = {
+        r["page_id"]: field_baseline(kind, r) for r in rows}
+
+
+# Fallback only (pages with no baseline). Notion tells us who: `last_edited_by`.
+# Integrations are `bot` users, people are `person` users. Each editor id is
+# resolved once per run. If the token can't read user info (the capability is
+# optional), fall back to the users in crm.config.json (their `notion_user_id`), so
+# a lookup failure degrades to "only our users count", never to "nobody does".
 _EDITOR_KIND: dict[str, str] = {}
 
 
@@ -698,8 +737,7 @@ def is_human_editor(user_id: str) -> bool:
 
 
 def _human_edit_since(row: dict, cursor) -> bool:
-    """True when a PERSON edited this page after the last poll — the only case where
-    a Notion value is allowed to override a non-empty PG value."""
+    """True when a PERSON edited this page after the last poll."""
     if not (cursor and row.get("last_edited") and row["last_edited"] > cursor):
         return False
     return is_human_editor(row.get("last_editor") or "")
@@ -1656,6 +1694,7 @@ def poll(dry_run: bool) -> None:
 
     people_rows = read_people_index()
     org_rows = read_orgs_index()
+    baselines = state.get("field_baselines") or {}
     stats = {"person_register": 0, "org_register": 0, "correction": 0, "fill": 0,
              "restamp": 0, "dup": 0, "stale": 0, "skip": 0, "status_stamp": 0}
 
@@ -1862,7 +1901,7 @@ def poll(dry_run: bool) -> None:
             r["crm_id"] = cid
             ids_on_pages["org"][cid] = r
 
-        # ---- 2. human corrections (pages edited since last poll) -----------
+        # ---- 2. corrections (shared fields edited since the last poll) ------
         # Batch-prefetch PG truth (one round-trip instead of one per row).
         ids = [int(r["crm_id"]) for r in people_rows if r["crm_id"] is not None]
         cur.execute("SELECT id, name, linkedin_url FROM crm.persons WHERE id = ANY(%s)", (ids,))
@@ -1907,24 +1946,25 @@ def poll(dry_run: bool) -> None:
                         r["crm_id"] = new_id
                 continue
             pg_name, pg_linkedin = row
-            edited_since = _human_edit_since(r, cursor)
-            # NULL-fills are always safe; overrides only for human-edited pages
+            edited = changed_fields("person", r, baselines.get("person") or {}, cursor)
+            # NULL-fills are always safe; overrides only for fields edited in Notion
             if r["name"] and not (pg_name or "").strip():
                 log(f"poll: PG fill persons.name={r['name']!r} id={r['crm_id']}")
                 stats["fill"] += 1
                 if not dry_run:
                     cur.execute("UPDATE crm.persons SET name=%s WHERE id=%s",
                                 (r["name"], r["crm_id"]))
-            elif edited_since and r["name"] and pg_name and norm_title(r["name"]) != norm_title(pg_name):
+            elif ("name" in edited and r["name"] and pg_name
+                  and norm_title(r["name"]) != norm_title(pg_name)):
                 log(f"poll: PG override persons.name {pg_name!r} -> {r['name']!r} "
-                    f"id={r['crm_id']} by={editor_label(r['last_editor'])}")
+                    f"id={r['crm_id']} (page last edited by {editor_label(r['last_editor'])})")
                 stats["correction"] += 1
                 if not dry_run:
                     cur.execute("UPDATE crm.persons SET name=%s WHERE id=%s",
                                 (r["name"], r["crm_id"]))
             li = canon_linkedin(r["linkedin"])
             if li and (not pg_linkedin or
-                       (edited_since and li != canon_linkedin(pg_linkedin))):
+                       ("linkedin" in edited and li != canon_linkedin(pg_linkedin))):
                 # canonical on both sides: an https:// spelling of another person's
                 # URL slipped the exact-string check and gave two humans one profile
                 cur.execute("SELECT 1 FROM crm.persons WHERE id<>%s AND regexp_replace("
@@ -1939,7 +1979,7 @@ def poll(dry_run: bool) -> None:
                     if not dry_run:
                         cur.execute("UPDATE crm.persons SET linkedin_url=%s WHERE id=%s",
                                     (li, r["crm_id"]))
-            if edited_since and r["email"] and not is_excluded(r["email"]):
+            if "email" in edited and r["email"] and not is_excluded(r["email"]):
                 cur.execute("SELECT person_id FROM crm.contacts WHERE email=%s", (r["email"],))
                 row = cur.fetchone()
                 if row is None:
@@ -1971,7 +2011,7 @@ def poll(dry_run: bool) -> None:
             if not r["domain"] or r["domain"] not in pg_orgs:
                 continue
             pg_name = pg_orgs[r["domain"]]
-            edited_since = _human_edit_since(r, cursor)
+            edited = changed_fields("org", r, baselines.get("org") or {}, cursor)
             if r["name"] and not (pg_name or "").strip():
                 log(f"poll: PG fill companies.name={r['name']!r} domain={r['domain']}")
                 stats["fill"] += 1
@@ -1979,11 +2019,11 @@ def poll(dry_run: bool) -> None:
                     cur.execute("UPDATE crm.companies SET name=%s WHERE domain=%s",
                                 (r["name"], r["domain"]))
                     conn.commit()
-            elif (edited_since and r["name"] and pg_name
+            elif ("name" in edited and r["name"] and pg_name
                   and norm_title(r["name"]) != norm_title(pg_name)
                   and norm_title(pg_name) != r["domain"]):
                 log(f"poll: PG override companies.name {pg_name!r} -> {r['name']!r} "
-                    f"domain={r['domain']} by={editor_label(r['last_editor'])}")
+                    f"domain={r['domain']} (page last edited by {editor_label(r['last_editor'])})")
                 stats["correction"] += 1
                 if not dry_run:
                     cur.execute("UPDATE crm.companies SET name=%s WHERE domain=%s",
@@ -2001,6 +2041,8 @@ def poll(dry_run: bool) -> None:
 
     if not dry_run:
         state["poll_cursor"] = now_iso
+        record_baselines(state, "person", people_rows)
+        record_baselines(state, "org", org_rows)
         save_state(state)
     log(f"poll done: {stats}")
 

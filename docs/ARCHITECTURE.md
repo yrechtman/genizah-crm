@@ -72,9 +72,13 @@ hand or by the bot within one poll.
   A new page is created only for someone you met or wrote to.
 - **Notion owns** Status, Priority, Owner, list membership, manual rows, notes and
   page bodies. The bridge never writes them.
-- **Human edits win** on Name / Email / LinkedIn, but only when the last editor was
-  a person: the bridge's own writes come back on the next poll and must not read
-  as corrections.
+- **Notion edits win** on Name / Email / LinkedIn, judged per field: the bridge
+  keeps a hash of each field as it last saw it, and a field that changed since is
+  a correction, whether you typed it or told the bot. Who last touched the page
+  can't decide this: the bridge's own writes (Last Contact, Context) and a bot's
+  Owner change would replace you as the last editor. The bridge never makes a
+  false edit, because on an existing page it writes these fields only with
+  Postgres's own value.
 - **Healing**: a stale CRM ID (the person was merged away) re-resolves by email
   and is restamped in place; one person on two pages becomes a reversible
   page-merge (`scripts/dupes.py`) or a row in the Error Reports queue.

@@ -45,5 +45,8 @@ jobs:
           python3 tests/test_sql_guard.py
           python3 tests/test_forwarded_material.py
 
+      - name: Bridge tests
+        run: python3 tests/test_field_edits.py
+
       - name: Shell syntax
         run: for f in deploy/*.sh deploy/crm-alert deploy/crm-post; do bash -n "$f"; done

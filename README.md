@@ -95,8 +95,9 @@ deploy/         install.sh, pipeline + dedupe runners, systemd units, alerting
 docs/           architecture, setup, Notion schema, personalization
 tests/          what CI runs on every push: every module imports against the pinned
                 dependencies, plus security tests (email sender check, read-only SQL
-                guard, forwarded mail). The Notion bridge and dedupe have no unit tests
-                yet; they were checked end to end on a fresh VM.
+                guard, forwarded mail), plus which Notion edits reach Postgres. The
+                rest of the bridge and dedupe have no unit tests yet; they were
+                checked end to end on a fresh VM.
 tools/          public_check.py, the leak gate for forks
 ```
 
